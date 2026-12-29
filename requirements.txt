@@ -6,3 +6,7 @@ langgraph>=1.3.2
 sqlalchemy>=2.0.51
 python-dotenv>=1.2.2
 rich>=15
+
+# Kyvvu
+kyvvu-langchain[middleware]>=2.1.1
+kyvvu-cli>=2.0.3

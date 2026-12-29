@@ -5,6 +5,7 @@ import sys
 from deepagents import create_deep_agent
 from deepagents.backends import FilesystemBackend
 from dotenv import load_dotenv
+from kyvvu_langchain.middleware import KyvvuMiddleware
 from langchain_anthropic import ChatAnthropic
 from langchain_community.agent_toolkits import SQLDatabaseToolkit
 from langchain_community.utilities import SQLDatabase
@@ -44,6 +45,7 @@ def create_sql_deep_agent():
         tools=sql_tools,  # SQL database tools
         subagents=[],  # No subagents needed
         backend=FilesystemBackend(root_dir=base_dir),  # Persistent file storage
+        middleware=[KyvvuMiddleware()],  # Checks every call before it runs
     )
 
     return agent
