@@ -110,7 +110,7 @@ policies:
 
   - name: "External sends require an exfiltration review gate"
     description: |
-      Every message (step.message) needs an earlier human approval, also when
+      Every message that the agent sends needs an earlier human approval, also when
       no sensitive data was read, because the text itself can still be a risk.
       The final answer of the agent goes to the person who asked, and is
       allowed without an approval.
@@ -122,7 +122,7 @@ policies:
         - rule_type: field_in_list
           params: {field: step_name, values: [agent_response, crew_output, agentResponse]}
         - rule_type: step_requires_gate
-          params: {target_kinds: [step.message], gate_kind: human}
+          params: {target_kinds: [step.message], target_verb: POST, gate_kind: human}
     severity: critical
     enforcement_point: step_execution
   # ==========================================================================
