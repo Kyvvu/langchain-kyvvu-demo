@@ -1,0 +1,9 @@
+.env
+/chinook.db
+trace.jsonl
+.kyvvu/
+.venv/
+venv/
+__pycache__/
+.pytest_cache/
+.DS_Store
