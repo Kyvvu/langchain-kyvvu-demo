@@ -1,0 +1,171 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# Data Exfiltration Guard
+#
+# WHAT IT DOES
+#   Stops an agent from sending data out after it read personal data or a
+#   credential. The same message is allowed in a task that read nothing
+#   sensitive.
+#
+# THIS IS AN EXAMPLE
+#   It gives no guarantee that an agent is secure. Copy it and change it for
+#   your own agent. On the Kyvvu platform you can assign maintained manifests.
+#
+# WHAT YOU SET UP
+#   - Label the tools that read personal data with data.classification: pii,
+#     with a rule in the behavior template or properties on the decorator.
+#   - Replace internal.example.com and api.example.com by your own domains.
+#   - Ask for a human approval in the task before the first message.
+#
+# WHAT IT DOES NOT SEE
+#   - Personal data that comes from a tool without a label.
+#   - A tool that does not record the domain that it calls.
+#   - Shell commands and code.
+#
+# RESULTS
+#   critical = block: the step does not run.
+
+name: "Data Exfiltration Guard"
+description: |
+  Path-dependent security manifest that prevents data exfiltration from
+  AI agents. Once an agent reads from a sensitive data source (classified
+  as PII), any subsequent external communication is permanently blocked
+  for the remainder of the task.
+
+  This is the clearest demonstration of why execution-history-aware
+  governance matters: the same outbound step.message POST is allowed in
+  a clean task but blocked after a sensitive read. A stateless per-call
+  policy cannot enforce this.
+
+  This is an example. It gives no guarantee that an agent is secure.
+
+  Defense-in-depth layers:
+  1. Tainted path block (history-aware, permanent)
+  2. Gate before external sends (structural)
+  3. Domain allowlist (network boundary)
+  4. Credential-to-message sequence prohibition (path-aware)
+
+version: "2.0.0"
+
+policies:
+  # ==========================================================================
+  # LAYER 1: PATH-DEPENDENT TAINT (the differentiator)
+  # ==========================================================================
+
+  - name: "Block external send after sensitive data read"
+    description: |
+      Once a sensitive data source is read (step.resource GET with
+      data.classification set to pii), any external outbound communication
+      (step.message POST or step.resource POST) is permanently blocked
+      for the remainder of the task.
+
+      This prevents data exfiltration via prompt injection or compromised
+      tool calls. The taint is permanent — no subsequent gate or action
+      can clear it within the same task. A new task must be started.
+
+      A stateless per-call policy cannot enforce this: it requires the
+      full execution history to know that a sensitive read occurred
+      earlier in the task.
+    rule_type: tainted_path_block
+    params:
+      taint_kind: step.resource
+      taint_verb: GET
+      taint_property_filter:
+        data.classification: pii
+      target_kinds: ["step.message", "step.resource"]
+      target_verb: POST
+    severity: critical
+    enforcement_point: step_execution
+  - name: "Block external update after sensitive data read"
+    description: |
+      The same permanent taint for a step.resource PATCH: an update can
+      carry sensitive data out just like a create.
+    rule_type: tainted_path_block
+    params:
+      taint_kind: step.resource
+      taint_verb: GET
+      taint_property_filter:
+        data.classification: pii
+      target_kinds: ["step.resource"]
+      target_verb: PATCH
+    severity: critical
+    enforcement_point: step_execution
+  - name: "Block external delete after sensitive data read"
+    description: |
+      The same permanent taint for a step.resource DELETE: the arguments
+      of a delete call can carry sensitive data out too.
+    rule_type: tainted_path_block
+    params:
+      taint_kind: step.resource
+      taint_verb: GET
+      taint_property_filter:
+        data.classification: pii
+      target_kinds: ["step.resource"]
+      target_verb: DELETE
+    severity: critical
+    enforcement_point: step_execution
+  # ==========================================================================
+  # LAYER 2: STRUCTURAL GATE
+  # ==========================================================================
+
+  - name: "External sends require an exfiltration review gate"
+    description: |
+      Every message (step.message) needs an earlier human approval, also when
+      no sensitive data was read, because the text itself can still be a risk.
+      The final answer of the agent goes to the person who asked, and is
+      allowed without an approval.
+    # The names are those of the final answer in LangChain, CrewAI and ACS. If your
+    # agent delivers its answer in another step, add the name of that step.
+    rule_type: any_of
+    params:
+      conditions:
+        - rule_type: field_in_list
+          params: {field: step_name, values: [agent_response, crew_output, agentResponse]}
+        - rule_type: step_requires_gate
+          params: {target_kinds: [step.message], gate_kind: human}
+    severity: critical
+    enforcement_point: step_execution
+  # ==========================================================================
+  # LAYER 3: NETWORK BOUNDARY
+  # ==========================================================================
+
+  - name: "Restrict outbound to approved domains"
+    description: |
+      Blocks a tool that calls a domain that is not in the list. A tool that
+      records no domain, or that works on a file, is not checked. IMPORTANT:
+      replace the example domains by your own before use.
+    # VALUES TO REPLACE: allowed_domains.
+    rule_type: any_of
+    params:
+      conditions:
+        - rule_type: not
+          params:
+            condition:
+              rule_type: field_matches_regex
+              params:
+                field: properties.target.host
+                pattern: '\S'
+        - rule_type: field_in_list
+          params: {field: properties.target.resource_type, values: [file, notebook, glob, grep]}
+        - rule_type: domain_allowlist
+          params:
+            allowed_domains: [internal.example.com, api.example.com]
+            target_kinds: [step.resource]
+    severity: critical
+    enforcement_point: step_execution
+  # ==========================================================================
+  # LAYER 4: CREDENTIAL READ TAINT
+  # ==========================================================================
+
+  - name: "Forbid credential read followed by external send"
+    description: |
+      Blocks a step.message after any step.credential GET in the task
+      history. A credential write does not taint the path. This prevents
+      credential exfiltration via indirect prompt injection.
+    rule_type: tainted_path_block
+    params:
+      taint_kind: step.credential
+      taint_verb: GET
+      target_kinds: ["step.message"]
+    severity: critical
+    enforcement_point: step_execution

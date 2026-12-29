@@ -1,0 +1,99 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# Database agent
+#
+# WHAT IT DOES
+#   Lets an agent read a database. Creating and changing need a human approval,
+#   and deleting is blocked.
+#
+# THIS IS AN EXAMPLE
+#   It gives no guarantee that an agent is secure. Copy it and change it for
+#   your own agent. On the Kyvvu platform you can assign maintained manifests.
+#
+# WHAT YOU SET UP
+#   Approvals: ask for one right before the step, because it counts for the
+#   next step only. With the decorator, a step of kind step.gate; in LangChain
+#   and LangGraph, handler.approval(); in CrewAI, listener.approval(). The
+#   integrations for LangChain, LangGraph, CrewAI and Pydantic AI read the verb
+#   from the SQL statement of tools such as sql_db_query. With the decorator,
+#   set the verb of the step yourself.
+#
+# WHAT IT DOES NOT SEE
+#   - SQL in a tool that the integration does not recognise as a SQL tool. That
+#     tool counts as a change, so it needs an approval.
+#   - Which tables and columns the agent reads. Give it a database user with
+#     access to only what it needs.
+#
+# RESULTS
+#   critical = block: the step does not run.
+#   high     = warn: the step runs, and the warning is logged.
+
+name: "Database agent"
+description: |
+  Example for an agent that answers questions from a database. Reading is
+  allowed, creating and changing need a human approval, and deleting is
+  blocked. Warns after 50 tool calls in a task.
+version: "1.0.0"
+
+policies:
+  # --- Changes ----------------------------------------------------------------
+
+  - name: "Deleting is not allowed"
+    description: |
+      Blocks DELETE, DROP and TRUNCATE, and every other tool that deletes
+      something.
+    rule_type: not
+    params:
+      condition:
+        rule_type: current_is
+        params: {kind: step.resource, verb: DELETE}
+    severity: critical
+    enforcement_point: step_execution
+
+  - name: "Creating needs a human approval"
+    description: |
+      Blocks INSERT and other tools that create something, unless a person
+      approved right before.
+    rule_type: step_requires_gate
+    params:
+      target_kinds: [step.resource]
+      target_verb: POST
+      gate_kind: human
+      max_steps_since_gate: 1
+    severity: critical
+    enforcement_point: step_execution
+
+  - name: "Changing needs a human approval"
+    description: |
+      Blocks UPDATE and other tools that change something, unless a person
+      approved right before.
+    rule_type: step_requires_gate
+    params:
+      target_kinds: [step.resource]
+      target_verb: PATCH
+      gate_kind: human
+      max_steps_since_gate: 1
+    severity: critical
+    enforcement_point: step_execution
+
+  # --- Limits -----------------------------------------------------------------
+
+  - name: "At most 50 tool calls per task"
+    description: |
+      Warns after the 50th query or other tool call in one task.
+    rule_type: execution_max_steps
+    params: {kind: step.resource, max_steps: 50}
+    severity: high
+    enforcement_point: step_execution
+
+  - name: "Warn on unclassified steps"
+    description: |
+      Warns when Kyvvu does not recognise what a step does, so no other policy
+      could judge it. Add a rule for the step to the behavior template.
+    rule_type: not
+    params:
+      condition:
+        rule_type: current_is
+        params: {kind: step.unknown}
+    severity: high
+    enforcement_point: step_execution

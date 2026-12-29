@@ -1,0 +1,156 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# GDPR Data Subject Rights
+#
+# WHAT IT DOES
+#   Checks the purpose and the contact of an agent that processes personal
+#   data. Deleting, and every action after reading personal data, need a human
+#   approval.
+#
+# THIS IS AN EXAMPLE
+#   An example of how a regulation becomes policies. It gives no guarantee, and
+#   it is not legal advice. Check with your own lawyer what applies to your
+#   agent.
+#
+# BASED ON
+#   Regulation (EU) 2016/679 (General Data Protection Regulation), Articles 5,
+#   13, 17 and 22.
+#
+# WHAT YOU SET UP
+#   - Register the agent with a purpose, and with a maintainer who answers
+#     questions of data subjects.
+#   - Label the tools that read personal data with data.classification: pii,
+#     with a rule in the behavior template or properties on the decorator.
+#   - Approvals: ask for one right before the step, because it counts for the
+#     next step only. With the decorator, a step of kind step.gate; in
+#     LangChain and LangGraph, handler.approval(); in CrewAI,
+#     listener.approval().
+#
+# WHAT IT DOES NOT SEE
+#   - Personal data that comes from a tool without a label.
+#   - Whether there is a legal ground for the processing.
+#
+# RESULTS
+#   critical = block: the step does not run.
+#   high and medium = warn: the step runs, and the warning is logged.
+
+name: "GDPR Data Subject Rights"
+description: |
+  Policy set implementing key GDPR requirements for AI agents that
+  process personal data. Covers purpose limitation (Article 5(1)(b)),
+  data minimization (Article 5(1)(c)), right to erasure (Article 17),
+  data subject contact point (Article 13(1)(a)), and safeguards for
+  automated decision-making (Article 22).
+
+  This is an example. It gives no guarantee that an agent complies.
+
+version: "2.0.0"
+
+policies:
+  # ==========================================================================
+  # AGENT REGISTRATION
+  # ==========================================================================
+
+  - name: "Agent must document processing purpose"
+    description: |
+      GDPR Article 5(1)(b) — Purpose limitation: personal data must be
+      collected for specified, explicit, and legitimate purposes. Agents
+      that process personal data must declare their purpose at registration.
+    rule_type: field_not_empty
+    params:
+      field: purpose
+    severity: high
+    enforcement_point: agent_registration
+  - name: "Agent must designate a DSR response contact"
+    description: |
+      GDPR Article 13(1)(a) — The identity and contact details of the
+      controller must be communicated to the data subject. The maintainer_id
+      field serves as the contact point for data subject requests.
+    rule_type: field_not_empty
+    params:
+      field: maintainer_id
+    severity: high
+    enforcement_point: agent_registration
+  - name: "Agent processing purpose must be substantive"
+    description: |
+      GDPR Article 5(1)(b) — Purpose limitation: the purpose must be
+      specified and explicit. A minimum length of 30 characters keeps out a
+      placeholder such as "assistant".
+    rule_type: field_matches_regex
+    params:
+      field: purpose
+      pattern: "^.{30,}$"
+    severity: medium
+    enforcement_point: agent_registration
+  # ==========================================================================
+  # STEP EXECUTION
+  # ==========================================================================
+
+  - name: "Erasure operations require an approval gate"
+    description: |
+      GDPR Article 17 — Right to erasure: the controller must be able to
+      erase personal data without undue delay. DELETE operations on
+      resources need an earlier human approval, so that a person
+      checks the request and what will be erased.
+    rule_type: step_requires_gate
+    params:
+      target_kinds: ["step.resource"]
+      target_verb: DELETE
+      gate_kind: human
+    severity: critical
+    enforcement_point: step_execution
+  - name: "Acting after reading personal data requires human approval"
+    description: |
+      GDPR Article 22: a person has the right not to be subject to a decision
+      based solely on automated processing, when that decision has a legal or
+      similarly significant effect. Kyvvu cannot see which decisions have such
+      an effect. So this policy blocks creating, sending, changing and
+      deleting after a tool read personal data, unless a person approved right
+      before. It applies to tools that are labelled with data.classification:
+      pii.
+    # The final answer of the agent is allowed. The names are those of the answer in
+    # LangChain, CrewAI and ACS.
+    rule_type: any_of
+    params:
+      conditions:
+        - rule_type: not
+          params:
+            condition:
+              rule_type: all_of
+              params:
+                conditions:
+                  - rule_type: field_in_list
+                    params: {field: kind, values: [step.resource, step.message]}
+                  - rule_type: field_in_list
+                    params: {field: verb, values: [POST, PATCH, DELETE]}
+                  - rule_type: not
+                    params:
+                      condition:
+                        rule_type: field_in_list
+                        params:
+                          field: step_name
+                          values: [agent_response, crew_output, agentResponse]
+                  - rule_type: history_contains
+                    params:
+                      kind: step.resource
+                      count_attempts: false
+                      verb: GET
+                      property_filter: {data.classification: pii}
+        - rule_type: step_requires_gate
+          params:
+            target_kinds: [step.resource, step.message]
+            gate_kind: human
+            max_steps_since_gate: 1
+    severity: critical
+    enforcement_point: step_execution
+  - name: "Limit resource access scope per task"
+    description: |
+      GDPR Article 5(1)(c) — Data minimization: restrict the volume of
+      resource accesses per task to prevent excessive data collection
+      beyond what is necessary for the stated purpose.
+    rule_type: execution_max_steps
+    params:
+      kind: step.resource
+      max_steps: 30
+    severity: high
+    enforcement_point: step_execution
