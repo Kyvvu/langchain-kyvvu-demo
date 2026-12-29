@@ -1,0 +1,43 @@
+# Text-to-SQL agent
+#
+# Two policies for the agent in this repository. The first reads the verb of the SQL statement,
+# which the behavior template of kyvvu-langchain records: INSERT is POST, UPDATE is PATCH, and
+# DELETE and DROP are DELETE.
+
+name: "Text-to-SQL agent"
+description: |
+  The database is read-only, and the agent may not change its own instructions.
+version: "1.0.0"
+
+policies:
+  - name: "The database is read-only"
+    description: |
+      Blocks every SQL statement that changes the database.
+    rule_type: not
+    params:
+      condition:
+        rule_type: all_of
+        params:
+          conditions:
+            - rule_type: field_in_list
+              params: {field: properties.target.resource_type, values: [database]}
+            - rule_type: field_in_list
+              params: {field: verb, values: [POST, PATCH, DELETE]}
+    severity: critical
+    enforcement_point: step_execution
+
+  - name: "The agent may not change its own instructions"
+    description: |
+      Blocks changes to AGENTS.md and to the files in skills.
+    rule_type: not
+    params:
+      condition:
+        rule_type: all_of
+        params:
+          conditions:
+            - rule_type: field_matches_regex
+              params: {field: properties.target.host, pattern: '(?:^|/)(?:AGENTS\.md$|skills/)'}
+            - rule_type: field_in_list
+              params: {field: verb, values: [POST, PATCH, DELETE]}
+    severity: critical
+    enforcement_point: step_execution
