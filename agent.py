@@ -1,11 +1,14 @@
 import argparse
 import os
 import sys
+from pathlib import Path
 
+import yaml
 from deepagents import create_deep_agent
 from deepagents.backends import FilesystemBackend
 from dotenv import load_dotenv
 from kyvvu import Kyvvu, RiskClassification
+from kyvvu.templates import load
 from kyvvu_langchain import approval_answer
 from kyvvu_langchain.middleware import KyvvuMiddleware
 from langchain_anthropic import ChatAnthropic
@@ -48,6 +51,10 @@ def create_sql_deep_agent():
             store_metadata=True,
         )
 
+    # Add our own rule to the behavior template of kyvvu-langchain
+    rules = yaml.safe_load(Path(base_dir, "templates", "personal-data.yaml").read_text())
+    template = load("langchain").overlay(rules, extend=True)
+
     # Create the Deep Agent with all parameters
     agent = create_deep_agent(
         model=model,  # Claude Sonnet 5.6
@@ -58,7 +65,7 @@ def create_sql_deep_agent():
         tools=sql_tools,  # SQL database tools
         subagents=[],  # No subagents needed
         backend=FilesystemBackend(root_dir=base_dir),  # Persistent file storage
-        middleware=[KyvvuMiddleware(kv, on_block="ask")],  # Checks every call, and asks when an approval is missing
+        middleware=[KyvvuMiddleware(kv, template=template, on_block="ask")],  # Checks every call, and asks when an approval is missing
         checkpointer=InMemorySaver(),  # Lets the run wait for the answer
     )
 

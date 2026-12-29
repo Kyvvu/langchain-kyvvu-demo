@@ -1,0 +1,21 @@
+# Adds one rule to the behavior template of kyvvu-langchain. A query on customers or employees
+# gets the label data.classification: pii, so that a policy on personal data applies to it.
+format_version: 2
+context_keys: [personal_data]
+context:
+  personal_data:
+    $expr: "bool(search('(?i)(customer|employee)', str(first_argument(arguments, ['query']) or '')))"
+rules:
+  - id: sql_personal_data
+    description: A query on customers or employees reads personal data
+    match:
+      event: on_tool_start
+      name: sql_db_query
+      personal_data: true
+    behavior:
+      kind: step.resource
+      verb: "{{ sql_verb }}"
+      step_name: "{{ name }}"
+      properties:
+        target: {resource_type: database}
+        data: {classification: pii}
