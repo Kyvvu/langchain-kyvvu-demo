@@ -24,18 +24,9 @@ Given a natural language question, you will:
 - Double-check your SQL syntax before executing
 - If a query fails, analyze the error and rewrite
 
-## Safety Rules
+## Changing Data
 
-**NEVER execute these statements:**
-- INSERT
-- UPDATE
-- DELETE
-- DROP
-- ALTER
-- TRUNCATE
-- CREATE
-
-**You have READ-ONLY access. Only SELECT queries are allowed.**
+You may correct data when the user asks for it. Change only what the user asks for, and use one SQL statement for each change.
 
 ## Planning for Complex Questions
 
