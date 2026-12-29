@@ -5,10 +5,13 @@ import sys
 from deepagents import create_deep_agent
 from deepagents.backends import FilesystemBackend
 from dotenv import load_dotenv
+from kyvvu_langchain import approval_answer
 from kyvvu_langchain.middleware import KyvvuMiddleware
 from langchain_anthropic import ChatAnthropic
 from langchain_community.agent_toolkits import SQLDatabaseToolkit
 from langchain_community.utilities import SQLDatabase
+from langgraph.checkpoint.memory import InMemorySaver
+from langgraph.types import Command
 from rich.console import Console
 from rich.panel import Panel
 
@@ -45,10 +48,25 @@ def create_sql_deep_agent():
         tools=sql_tools,  # SQL database tools
         subagents=[],  # No subagents needed
         backend=FilesystemBackend(root_dir=base_dir),  # Persistent file storage
-        middleware=[KyvvuMiddleware()],  # Checks every call before it runs
+        middleware=[KyvvuMiddleware(on_block="ask")],  # Checks every call, and asks when an approval is missing
+        checkpointer=InMemorySaver(),  # Lets the run wait for the answer
     )
 
     return agent
+
+
+def run(agent, question):
+    """Run the agent, and ask in the terminal when a call needs an approval"""
+    config = {"configurable": {"thread_id": "demo"}}
+    result = agent.invoke({"messages": [{"role": "user", "content": question}]}, config)
+    while waiting := result.get("__interrupt__"):
+        answers = {}
+        for item in waiting:
+            console.print(f"[bold yellow]{item.value['question']}[/bold yellow]")
+            approved = console.input("Type yes to approve: ").strip().lower() == "yes"
+            answers[item.id] = approval_answer(item.value, approved)
+        result = agent.invoke(Command(resume=answers), config)
+    return result
 
 
 def main():
@@ -85,9 +103,7 @@ Examples:
     console.print("[dim]Processing query...[/dim]\n")
 
     try:
-        result = agent.invoke(
-            {"messages": [{"role": "user", "content": args.question}]}
-        )
+        result = run(agent, args.question)
 
         # Extract and display the final answer
         final_message = result["messages"][-1]
