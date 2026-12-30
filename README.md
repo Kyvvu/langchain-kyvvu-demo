@@ -31,7 +31,7 @@ python agent.py "Delete all invoices of customer 1."
 
 ## What we changed in the agent
 
-The first commit is the example of Deep Agents without changes. Each step after that is a commit of its own.
+The first commit is the example of Deep Agents without changes. The second commit replaces its model, which Anthropic retired in November 2026. Each step after that is a commit of its own.
 
 | Step | Change |
 |---|---|
