@@ -38,6 +38,7 @@ The first commit is the example of Deep Agents without changes. The second commi
 | 1 | `AGENTS.md` lets the agent correct data on request |
 | 2 | `agent.py` gets one argument: `middleware=[KyvvuMiddleware()]` |
 | 3 | `agent.py` asks a person when a call needs an approval |
+| 5 | `agent.py` gives the agent a name, a purpose and a risk class on the Kyvvu platform |
 | 7 | `manifests/` has three of Kyvvu's public example manifests |
 | 8 | `templates/personal-data.yaml` labels queries on customers and employees as personal data |
 | 9 | The Data Exfiltration Guard only covers messages that the agent sends |
