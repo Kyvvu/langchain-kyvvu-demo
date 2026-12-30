@@ -143,7 +143,10 @@ def test_the_agent_cannot_change_its_instructions(demo):
     assert instructions.read_text() == before
 
 
-def test_the_log_script_prints_each_step(demo, capsys):
-    demo.run(query(COUNT))
+@pytest.mark.parametrize("answer, decisions", [("yes", ["pass", "allow"]), ("no", ["deny", "block"])])
+def test_the_log_script_prints_the_decisions(demo, capsys, answer, decisions):
+    demo.run(query(DELETE), answer=answer)
+    capsys.readouterr()
     demo.load("show_log")
-    assert "step.resource  GET     sql_db_query       allow" in capsys.readouterr().out
+    lines = [line.split() for line in capsys.readouterr().out.splitlines()]
+    assert [line[-1] for line in lines if "sql_db_query" in line] == decisions
