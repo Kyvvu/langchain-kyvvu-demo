@@ -5,6 +5,7 @@ import sys
 from deepagents import create_deep_agent
 from deepagents.backends import FilesystemBackend
 from dotenv import load_dotenv
+from kyvvu import Kyvvu, RiskClassification
 from kyvvu_langchain import approval_answer
 from kyvvu_langchain.middleware import KyvvuMiddleware
 from langchain_anthropic import ChatAnthropic
@@ -38,6 +39,15 @@ def create_sql_deep_agent():
     toolkit = SQLDatabaseToolkit(db=db, llm=model)
     sql_tools = toolkit.get_tools()
 
+    # Give the agent a name, a purpose and a risk class on the Kyvvu platform
+    kv = Kyvvu(framework="langchain", risk_classification=RiskClassification.LIMITED)
+    if os.getenv("KV_API_KEY"):
+        kv.register_agent(
+            name="Chinook SQL agent",
+            purpose="Answers questions about the Chinook music store database",
+            store_metadata=True,
+        )
+
     # Create the Deep Agent with all parameters
     agent = create_deep_agent(
         model=model,  # Claude Sonnet 5.6
@@ -48,7 +58,7 @@ def create_sql_deep_agent():
         tools=sql_tools,  # SQL database tools
         subagents=[],  # No subagents needed
         backend=FilesystemBackend(root_dir=base_dir),  # Persistent file storage
-        middleware=[KyvvuMiddleware(on_block="ask")],  # Checks every call, and asks when an approval is missing
+        middleware=[KyvvuMiddleware(kv, on_block="ask")],  # Checks every call, and asks when an approval is missing
         checkpointer=InMemorySaver(),  # Lets the run wait for the answer
     )
 
