@@ -2,8 +2,6 @@
 
 This repository takes an existing LangChain agent and adds [Kyvvu](https://kyvvu.com) to it, from the first install to policies of your own. It belongs to a blog post.
 
-> **Work in progress.** The blog post is not published yet, and the code can still change.
-
 The agent is the [text-to-SQL example](https://github.com/langchain-ai/deepagents/tree/main/examples/text-to-sql-agent) of LangChain's Deep Agents. It answers questions about Chinook, a sample database of a music store. It can run any SQL statement that the model writes, and it can read and write files in this folder.
 
 ## Run the agent
