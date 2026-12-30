@@ -1,21 +1,13 @@
 import argparse
 import os
 import sys
-from pathlib import Path
 
-import yaml
 from deepagents import create_deep_agent
 from deepagents.backends import FilesystemBackend
 from dotenv import load_dotenv
-from kyvvu import Kyvvu, RiskClassification
-from kyvvu.templates import load
-from kyvvu_langchain import approval_answer
-from kyvvu_langchain.middleware import KyvvuMiddleware
 from langchain_anthropic import ChatAnthropic
 from langchain_community.agent_toolkits import SQLDatabaseToolkit
 from langchain_community.utilities import SQLDatabase
-from langgraph.checkpoint.memory import InMemorySaver
-from langgraph.types import Command
 from rich.console import Console
 from rich.panel import Panel
 
@@ -42,19 +34,6 @@ def create_sql_deep_agent():
     toolkit = SQLDatabaseToolkit(db=db, llm=model)
     sql_tools = toolkit.get_tools()
 
-    # Give the agent a name, a purpose and a risk class on the Kyvvu platform
-    kv = Kyvvu(framework="langchain", risk_classification=RiskClassification.LIMITED)
-    if os.getenv("KV_API_KEY"):
-        kv.register_agent(
-            name="Chinook SQL agent",
-            purpose="Answers questions about the Chinook music store database",
-            store_metadata=True,
-        )
-
-    # Add our own rule to the behavior template of kyvvu-langchain
-    rules = yaml.safe_load(Path(base_dir, "templates", "personal-data.yaml").read_text())
-    template = load("langchain").overlay(rules, extend=True)
-
     # Create the Deep Agent with all parameters
     agent = create_deep_agent(
         model=model,  # Claude Sonnet 5.6
@@ -65,25 +44,9 @@ def create_sql_deep_agent():
         tools=sql_tools,  # SQL database tools
         subagents=[],  # No subagents needed
         backend=FilesystemBackend(root_dir=base_dir),  # Persistent file storage
-        middleware=[KyvvuMiddleware(kv, template=template, on_block="ask")],  # Checks every call, and asks when an approval is missing
-        checkpointer=InMemorySaver(),  # Lets the run wait for the answer
     )
 
     return agent
-
-
-def run(agent, question):
-    """Run the agent, and ask in the terminal when a call needs an approval"""
-    config = {"configurable": {"thread_id": "demo"}}
-    result = agent.invoke({"messages": [{"role": "user", "content": question}]}, config)
-    while waiting := result.get("__interrupt__"):
-        answers = {}
-        for item in waiting:
-            console.print(f"[bold yellow]{item.value['question']}[/bold yellow]")
-            approved = console.input("Type yes to approve: ").strip().lower() == "yes"
-            answers[item.id] = approval_answer(item.value, approved)
-        result = agent.invoke(Command(resume=answers), config)
-    return result
 
 
 def main():
@@ -120,7 +83,9 @@ Examples:
     console.print("[dim]Processing query...[/dim]\n")
 
     try:
-        result = run(agent, args.question)
+        result = agent.invoke(
+            {"messages": [{"role": "user", "content": args.question}]}
+        )
 
         # Extract and display the final answer
         final_message = result["messages"][-1]

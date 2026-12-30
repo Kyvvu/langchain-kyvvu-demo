@@ -15,36 +15,24 @@ git clone https://github.com/Kyvvu/langchain-kyvvu-demo.git
 cd langchain-kyvvu-demo
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-cp .env.example .env    # then add your Anthropic API key
+cp .env.example .env    # then replace your_api_key_here by your Anthropic API key
 python reset.py
 export KV_LOG_LOCATION=trace.jsonl
-python agent.py "How many customers are from Canada?"
+python agent_kyvvu.py "How many customers are from Canada?"
+python show_log.py
 ```
 
-Ask for a change, and Kyvvu asks you to approve it before it runs:
+## What is in this repository
 
-```sh
-python agent.py "Delete all invoices of customer 1."
-```
-
-`python reset.py` restores the database.
-
-## What we changed in the agent
-
-The first commit is the example of Deep Agents without changes. The second commit replaces its model, which Anthropic retired in November 2026. Each step after that is a commit of its own.
-
-| Step | Change |
+| File | Content |
 |---|---|
-| 1 | `AGENTS.md` lets the agent correct data on request |
-| 2 | `agent.py` gets one argument: `middleware=[KyvvuMiddleware()]` |
-| 3 | `agent.py` asks a person when a call needs an approval |
-| 5 | `agent.py` gives the agent a name, a purpose and a risk class on the Kyvvu platform |
-| 7 | `manifests/` has three of Kyvvu's public example manifests |
-| 8 | `templates/personal-data.yaml` labels queries on customers and employees as personal data |
-| 9 | The Data Exfiltration Guard only covers messages that the agent sends |
-| 10 | `manifests/text-to-sql.yaml` has two policies for this agent |
-
-The other steps of the blog post need no change in the code.
+| `agent.py` | The example of Deep Agents. We only replaced its model, which Anthropic retired in November 2026. |
+| `agent_kyvvu.py` | The same agent, checked by Kyvvu. Run `diff agent.py agent_kyvvu.py` to see what we added. |
+| `AGENTS.md`, `skills/` | The instructions of the agent, from the example of Deep Agents. |
+| `reset.py` | Restores the database. |
+| `show_log.py` | Prints the steps in `trace.jsonl`, with the decision of Kyvvu on each step. |
+| `manifests/` | Three of Kyvvu's example manifests, and `text-to-sql.yaml`, which we wrote for this agent. In the Data Exfiltration Guard we changed one policy, so that it only covers messages that the agent sends. |
+| `templates/personal-data.yaml` | A rule that labels queries on customers and employees as personal data. Use it with `--template`. |
 
 ## Use another manifest
 
@@ -69,4 +57,4 @@ pytest tests
 
 ## Licence
 
-Our code is under the [Apache License 2.0](LICENSE). `agent.py`, `AGENTS.md` and `skills/` come from Deep Agents, and `data/chinook.db` comes from the [Chinook database](https://github.com/lerocha/chinook-database). Both have an MIT licence, and the texts are in [licenses](licenses).
+Our code is under the [Apache License 2.0](LICENSE). `agent.py`, `AGENTS.md` and `skills/` come from Deep Agents, `agent_kyvvu.py` is based on `agent.py`, and `data/chinook.db` comes from the [Chinook database](https://github.com/lerocha/chinook-database). Both have an MIT licence, and the texts are in [licenses](licenses).
